@@ -965,3 +965,38 @@ type RiskState struct {
 	AtRiskMargin []string  `json:"atRiskMgn"`
 	Timestamp    time.Time `json:"ts,format:unixmilli"`
 }
+
+// GetLiquidityBoosterBudgetService -- GET /api/v5/account/liquidity-booster-budget (Read)
+//
+// Returns the current-month budget total and remaining budget for each
+// Liquidity Booster program the master account is enrolled in. Each program
+// has its own budget pool shared by all enrolled accounts; BudgetRemaining is
+// the pool balance, not an amount reserved for the requesting account. Only
+// programs whose enrollment has taken effect are returned (empty slice if none).
+// Only master account API keys are supported (sub-accounts receive code 50030).
+// Rate limit: 10 requests per 2 seconds per user.
+type GetLiquidityBoosterBudgetService struct {
+	c *Client
+}
+
+func (c *Client) NewGetLiquidityBoosterBudgetService() *GetLiquidityBoosterBudgetService {
+	return &GetLiquidityBoosterBudgetService{c: c}
+}
+
+func (s *GetLiquidityBoosterBudgetService) Do(ctx context.Context) ([]LiquidityBoosterBudget, error) {
+	req := request.Get(ctx, s.c, "/api/v5/account/liquidity-booster-budget").WithSign()
+	return request.DoList[LiquidityBoosterBudget](req)
+}
+
+// LiquidityBoosterBudget is the current-month budget snapshot of a Liquidity
+// Booster program the master account is enrolled in.
+type LiquidityBoosterBudget struct {
+	// ProgramID identifies the program (e.g. "x_perps_spot", "tradfi").
+	ProgramID       string          `json:"programId"`
+	ProgramName     string          `json:"programName"`
+	Month           string          `json:"month"` // YYYY-MM, UTC+8
+	Currency        string          `json:"ccy"`
+	BudgetTotal     decimal.Decimal `json:"budgetTotal"`
+	BudgetRemaining decimal.Decimal `json:"budgetRemaining"`
+	UpdateTime      time.Time       `json:"uTime,format:unixmilli"`
+}

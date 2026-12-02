@@ -2,7 +2,9 @@ package okx
 
 import (
 	"testing"
+	"time"
 
+	"github.com/UnipayFI/go-okx/common"
 	"github.com/shopspring/decimal"
 )
 
@@ -273,12 +275,54 @@ func TestAccount(t *testing.T) {
 		resp, err := c.NewGetRiskStateService().Do(cx)
 		if err != nil {
 			// 51010: account is not in portfolio-margin mode — endpoint+signing OK.
-			if tolerable(t, label, err, "51010", "50011") {
-				return
+			if !tolerable(t, label, err, "51010", "50011") {
+				t.Fatalf("%s: %v", label, err)
 			}
-			t.Fatalf("%s: %v", label, err)
+		} else {
+			raw := fetchRawGet(t, c, cx, "/api/v5/account/risk-state", params, true)
+			assertCovers(t, label, raw, resp)
 		}
-		raw := fetchRawGet(t, c, cx, "/api/v5/account/risk-state", params, true)
-		assertCovers(t, label, raw, resp)
+	}
+
+	// --- GET /api/v5/account/liquidity-booster-budget ---
+	{
+		const label = "account/liquidity-booster-budget"
+		params := map[string]string{}
+		resp, err := c.NewGetLiquidityBoosterBudgetService().Do(cx)
+		if err != nil {
+			// 50030: sub-account API key — endpoint+signing OK.
+			if !tolerable(t, label, err, "50030", "50011") {
+				t.Fatalf("%s: %v", label, err)
+			}
+		} else if len(resp) == 0 {
+			t.Logf("%s: empty data — coverage check skipped", label)
+		} else {
+			raw := fetchRawGet(t, c, cx, "/api/v5/account/liquidity-booster-budget", params, true)
+			assertCovers(t, label, raw, resp)
+		}
+	}
+}
+
+// TestLiquidityBoosterBudgetJSON verifies JSON decoding and key coverage of
+// LiquidityBoosterBudget against OKX's documented payload.
+func TestLiquidityBoosterBudgetJSON(t *testing.T) {
+	const raw = `[{"programId":"x_perps_spot","programName":"X-Perps & Spot Booster","month":"2026-12","ccy":"USDT","budgetTotal":"500000","budgetRemaining":"300000","uTime":"1796054400000"},{"programId":"tradfi","programName":"TradFi Booster","month":"2026-12","ccy":"USDT","budgetTotal":"500000","budgetRemaining":"450000","uTime":"1796054400000"}]`
+	var budgets []LiquidityBoosterBudget
+	if err := common.JSONUnmarshal([]byte(raw), &budgets); err != nil {
+		t.Fatalf("unmarshal liquidity-booster-budget: %v", err)
+	}
+	assertCovers(t, "account/liquidity-booster-budget (fixture)", []byte(raw), budgets)
+	if len(budgets) != 2 {
+		t.Fatalf("len = %d, want 2", len(budgets))
+	}
+	b := budgets[0]
+	if b.ProgramID != "x_perps_spot" || b.ProgramName != "X-Perps & Spot Booster" || b.Month != "2026-12" || b.Currency != "USDT" {
+		t.Fatalf("budgets[0] = %+v", b)
+	}
+	if b.BudgetTotal.String() != "500000" || b.BudgetRemaining.String() != "300000" {
+		t.Fatalf("budgets[0] amounts = total:%s remaining:%s", b.BudgetTotal, b.BudgetRemaining)
+	}
+	if want := time.UnixMilli(1796054400000).UTC(); !b.UpdateTime.Equal(want) {
+		t.Errorf("uTime = %v, want %v", b.UpdateTime, want)
 	}
 }
