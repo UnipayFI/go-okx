@@ -194,10 +194,10 @@ func TestPublicData(t *testing.T) {
 		t.Logf("underlying: OK, %d underlyings (e.g. %s)", len(resp[0]), resp[0][0])
 	}
 
-	// insurance-fund (SWAP, uly=BTC-USDT)
+	// insurance-fund (SWAP, instFamily=BTC-USDT)
 	{
-		params := map[string]string{"instType": string(InstTypeSwap), "uly": "BTC-USDT"}
-		resp, err := c.NewGetInsuranceFundService(InstTypeSwap).SetUly("BTC-USDT").Do(cx)
+		params := map[string]string{"instType": string(InstTypeSwap), "instFamily": "BTC-USDT"}
+		resp, err := c.NewGetInsuranceFundService(InstTypeSwap).SetInstFamily("BTC-USDT").Do(cx)
 		if err != nil {
 			t.Fatalf("insurance-fund: %v", err)
 		}

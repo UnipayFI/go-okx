@@ -771,8 +771,8 @@ func (s *GetUnderlyingService) Do(ctx context.Context) ([][]string, error) {
 
 // GetInsuranceFundService -- GET /api/v5/public/insurance-fund (public)
 //
-// Returns the insurance-fund balance and its recent change records for a product
-// line.
+// Returns the security-fund (insurance-fund) balance and its change records
+// from the last 30 days for a product line.
 type GetInsuranceFundService struct {
 	c      *Client
 	params map[string]string
@@ -782,26 +782,28 @@ func (c *Client) NewGetInsuranceFundService(instType InstType) *GetInsuranceFund
 	return &GetInsuranceFundService{c: c, params: map[string]string{"instType": string(instType)}}
 }
 
-// SetType filters by record type (e.g. liquidation_balance_deposit,
-// bankruptcy_loss, platform_revenue).
+// SetType filters by record type (liquidation_balance_deposit, bankruptcy_loss,
+// rebalance). Returns all types from the last 30 days if not specified.
 func (s *GetInsuranceFundService) SetType(typ string) *GetInsuranceFundService {
 	s.params["type"] = typ
 	return s
 }
 
 // SetUly filters by underlying.
+//
+// Deprecated: OKX requires SetInstFamily for FUTURES/SWAP/OPTION.
 func (s *GetInsuranceFundService) SetUly(uly string) *GetInsuranceFundService {
 	s.params["uly"] = uly
 	return s
 }
 
-// SetInstFamily filters by instrument family.
+// SetInstFamily filters by instrument family (required for FUTURES/SWAP/OPTION).
 func (s *GetInsuranceFundService) SetInstFamily(instFamily string) *GetInsuranceFundService {
 	s.params["instFamily"] = instFamily
 	return s
 }
 
-// SetCcy filters by currency (MARGIN/OPTION).
+// SetCcy filters by currency (only applicable to MARGIN).
 func (s *GetInsuranceFundService) SetCcy(ccy string) *GetInsuranceFundService {
 	s.params["ccy"] = ccy
 	return s
@@ -819,7 +821,7 @@ func (s *GetInsuranceFundService) SetBefore(t time.Time) *GetInsuranceFundServic
 	return s
 }
 
-// SetLimit caps the number of records returned (max 100).
+// SetLimit caps the number of records returned (max 100, default 100).
 func (s *GetInsuranceFundService) SetLimit(limit int) *GetInsuranceFundService {
 	s.params["limit"] = strconv.Itoa(limit)
 	return s
@@ -830,25 +832,27 @@ func (s *GetInsuranceFundService) Do(ctx context.Context) (*InsuranceFund, error
 	return request.DoOne[InsuranceFund](req)
 }
 
-// InsuranceFund is the insurance-fund summary and its change records.
+// InsuranceFund is the security-fund (insurance-fund) summary and its change
+// records from the last 30 days.
 type InsuranceFund struct {
 	InstrumentType   InstType              `json:"instType"`
 	InstrumentFamily string                `json:"instFamily"`
+	Currency         string                `json:"ccy"`
 	Total            decimal.Decimal       `json:"total"`
 	Details          []InsuranceFundDetail `json:"details"`
 }
 
-// InsuranceFundDetail is one insurance-fund change record.
+// InsuranceFundDetail is one security-fund change record.
 type InsuranceFundDetail struct {
-	Type                string          `json:"type"`
-	Currency            string          `json:"ccy"`
-	Amount              decimal.Decimal `json:"amt"`
-	Balance             decimal.Decimal `json:"balance"`
-	MaxBalance          decimal.Decimal `json:"maxBal"`
-	MaxBalanceTimestamp time.Time       `json:"maxBalTs,format:unixmilli"`
-	DecRate             decimal.Decimal `json:"decRate"`
-	ADLType             string          `json:"adlType"`
-	Timestamp           time.Time       `json:"ts,format:unixmilli"`
+	// Type is liquidation_balance_deposit, bankruptcy_loss or rebalance
+	// (fund transfers between the security fund and other platform accounts).
+	Type     string `json:"type"`
+	Currency string `json:"ccy"`
+	// Amount is the change in the security-fund balance; for rebalance, the
+	// signed daily net transfer amount.
+	Amount    decimal.Decimal `json:"amt"`
+	Balance   decimal.Decimal `json:"balance"`
+	Timestamp time.Time       `json:"ts,format:unixmilli"`
 }
 
 // GetConvertContractCoinService -- GET /api/v5/public/convert-contract-coin (public)
