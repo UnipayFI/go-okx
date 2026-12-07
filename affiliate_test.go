@@ -1,11 +1,15 @@
 package okx
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/UnipayFI/go-okx/common"
+)
 
 // TestAffiliate exercises the signed affiliate READ endpoints live, asserting
 // that the typed structs cover every key the real responses return.
 //
-// Both paths are curl-verified to exist (a request without credentials returns
+// All paths are curl-verified to exist (a request without credentials returns
 // 50103 rather than HTTP 404) and are affiliate-role gated: a non-affiliate
 // account gets code 51620 ("Only affiliates can perform this action"). The
 // validating account is not an affiliate, so the calls are expected to be
@@ -51,5 +55,36 @@ func TestAffiliate(t *testing.T) {
 			raw := fetchRawGet(t, c, cx, "/api/v5/affiliate/invitee/list", params, true)
 			assertCovers(t, label, raw, resp)
 		}
+	}
+
+	// --- GET /api/v5/affiliate/invitee/relation (Read) ---
+	{
+		const label = "affiliate/invitee/relation"
+		params := map[string]string{"uid": "123456"}
+		resp, err := c.NewGetAffiliateInviteeRelationService("123456").Do(cx)
+		if err != nil {
+			if !tolerable(t, label, err, "51620", "59509", "18004", "50014") {
+				t.Fatalf("%s: %v", label, err)
+			}
+		} else if resp == nil {
+			t.Logf("%s: empty data — coverage check skipped", label)
+		} else {
+			raw := fetchRawGet(t, c, cx, "/api/v5/affiliate/invitee/relation", params, true)
+			assertCovers(t, label, raw, resp)
+		}
+	}
+}
+
+// TestAffiliateInviteeRelationJSON verifies JSON decoding and key coverage of
+// AffiliateInviteeRelation against OKX's documented payload.
+func TestAffiliateInviteeRelationJSON(t *testing.T) {
+	const raw = `[{"isInvitedByMe":true}]`
+	var rows []AffiliateInviteeRelation
+	if err := common.JSONUnmarshal([]byte(raw), &rows); err != nil {
+		t.Fatalf("unmarshal affiliate/invitee/relation: %v", err)
+	}
+	assertCovers(t, "affiliate/invitee/relation (fixture)", []byte(raw), rows)
+	if len(rows) != 1 || !rows[0].IsInvitedByMe {
+		t.Fatalf("got %+v, want [{IsInvitedByMe:true}]", rows)
 	}
 }

@@ -235,3 +235,37 @@ type AffiliateInvitee struct {
 	// jurisdiction.
 	IsCompliant bool `json:"isCompliant"`
 }
+
+// GetAffiliateInviteeRelationService -- GET /api/v5/affiliate/invitee/relation (Read)
+//
+// Checks in real time whether a public UID is currently the calling affiliate's
+// direct invitee. Only the current, valid direct invite relationship is checked;
+// no invitee metrics are returned.
+//
+// A uid that is empty, malformed or does not belong to any user returns
+// IsInvitedByMe = false (not rejected as a parameter error). Unlike the other
+// affiliate endpoints, this endpoint is not subject to the query-parameter
+// allowlist or the incentive model check. Rate limit: 3 requests per second per
+// user.
+//
+// Path is curl-verified live: an unauthenticated request returns code 50103
+// rather than HTTP 404.
+type GetAffiliateInviteeRelationService struct {
+	c      *Client
+	params map[string]string
+}
+
+func (c *Client) NewGetAffiliateInviteeRelationService(uid string) *GetAffiliateInviteeRelationService {
+	return &GetAffiliateInviteeRelationService{c: c, params: map[string]string{"uid": uid}}
+}
+
+func (s *GetAffiliateInviteeRelationService) Do(ctx context.Context) (*AffiliateInviteeRelation, error) {
+	req := request.Get(ctx, s.c, "/api/v5/affiliate/invitee/relation", s.params).WithSign()
+	return request.DoOne[AffiliateInviteeRelation](req)
+}
+
+// AffiliateInviteeRelation reports whether a UID currently has a valid direct
+// invite relationship with the calling affiliate.
+type AffiliateInviteeRelation struct {
+	IsInvitedByMe bool `json:"isInvitedByMe"`
+}
