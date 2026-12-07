@@ -33,6 +33,11 @@ const (
 // affiliate/agent role may call this; other accounts get OKX code 51620 ("Only
 // affiliates can perform this action").
 //
+// Query parameters not listed in the endpoint's parameter table are rejected as
+// a parameter error. The affiliate's incentive model is validated at the end of
+// the selected periodType window, or at the current time when periodType is
+// omitted.
+//
 // Path is curl-verified live: an account without the affiliate role receives
 // code 51620 (path REAL, capability-gated).
 type GetAffiliateInviteeDetailService struct {
@@ -61,16 +66,19 @@ func (s *GetAffiliateInviteeDetailService) Do(ctx context.Context) (*AffiliateIn
 // validating account does not have the affiliate role (the endpoint returns code
 // 51620), so the field set is modeled from the OKX affiliate doc field table.
 type AffiliateInviteeDetail struct {
-	InviteeLevel                string          `json:"inviteeLv"`
-	JoinTime                    time.Time       `json:"joinTime,format:unixmilli"`
-	InviteeRebateRate           decimal.Decimal `json:"inviteeRebateRate"`
-	TotalCommission             decimal.Decimal `json:"totalCommission"`
-	FirstTradeTime              time.Time       `json:"firstTradeTime,format:unixmilli"`
-	Level                       string          `json:"level"`
-	DepositAmount               decimal.Decimal `json:"depAmt"`
-	Volume                      decimal.Decimal `json:"vol"`
-	KYCTime                     time.Time       `json:"kycTime,format:unixmilli"`
-	Region                      string          `json:"region"`
+	InviteeLevel      string          `json:"inviteeLv"`
+	JoinTime          time.Time       `json:"joinTime,format:unixmilli"`
+	InviteeRebateRate decimal.Decimal `json:"inviteeRebateRate"`
+	TotalCommission   decimal.Decimal `json:"totalCommission"`
+	FirstTradeTime    time.Time       `json:"firstTradeTime,format:unixmilli"`
+	Level             string          `json:"level"`
+	DepositAmount     decimal.Decimal `json:"depAmt"`
+	Volume            decimal.Decimal `json:"vol"`
+	KYCTime           time.Time       `json:"kycTime,format:unixmilli"`
+	Region            string          `json:"region"`
+	// AffiliateCode is the name of the invitee's attributed invite channel.
+	// Falls back to the channel ID when the channel name is unavailable; ""
+	// when the invitee has no attributed channel.
 	AffiliateCode               string          `json:"affiliateCode"`
 	InvitedTradeVolumeThirtyDay decimal.Decimal `json:"invitedTradeVolThirtyD"`
 	// VolumePeriod is the trading volume inside the SetPeriodType window, in
@@ -95,6 +103,11 @@ const (
 // trading stats and KYC info. Like the invitee detail, it is affiliate-role
 // gated: other accounts get OKX code 51620.
 //
+// Query parameters not listed in the endpoint's parameter table (including the
+// removed keyword parameter) are rejected as a parameter error; use SetUID for
+// exact UID lookup. The affiliate's incentive model is validated at the end of
+// the selected stats window.
+//
 // The envelope carries a totalPage field alongside data; it is not surfaced by
 // the typed helpers, so paginate with SetPage until a short page comes back.
 type GetAffiliateInviteeListService struct {
@@ -112,37 +125,34 @@ func (s *GetAffiliateInviteeListService) SetPage(page int) *GetAffiliateInviteeL
 	return s
 }
 
-// SetLimit sets the items per page, clamped server-side to [1, 100] (default 100).
+// SetLimit sets the items per page (default 100, max 1000). Values above 1000
+// are rejected as a parameter error; values below 1 are treated as 1.
 func (s *GetAffiliateInviteeListService) SetLimit(limit int) *GetAffiliateInviteeListService {
 	s.params["limit"] = strconv.Itoa(limit)
 	return s
 }
 
 // SetPeriodType selects the stats window. AffiliatePeriodCustom requires both
-// SetBegin and SetEnd; for every other value a server-defined window is used and
-// any begin/end passed alongside is ignored.
+// SetBegin and SetEnd (omitting periodType with both begin and end also selects
+// custom). Passing begin or end together with an explicit non-custom periodType
+// is rejected as a parameter error.
 func (s *GetAffiliateInviteeListService) SetPeriodType(periodType AffiliatePeriodType) *GetAffiliateInviteeListService {
 	s.params["periodType"] = string(periodType)
 	return s
 }
 
 // SetBegin sets the custom stats-window start (ms, inclusive). Required together
-// with SetEnd when periodType is custom; the span may not exceed 90 days and may
-// not start earlier than 180 days ago.
+// with SetEnd when periodType is custom (or omitted); the span may not exceed
+// 90 days and may not start earlier than 180 days ago.
 func (s *GetAffiliateInviteeListService) SetBegin(ms int64) *GetAffiliateInviteeListService {
 	s.params["begin"] = strconv.FormatInt(ms, 10)
 	return s
 }
 
-// SetEnd sets the custom stats-window end (ms, inclusive).
+// SetEnd sets the custom stats-window end (ms, inclusive). Must be sent together
+// with SetBegin.
 func (s *GetAffiliateInviteeListService) SetEnd(ms int64) *GetAffiliateInviteeListService {
 	s.params["end"] = strconv.FormatInt(ms, 10)
-	return s
-}
-
-// SetKeyword searches by UID or channel name.
-func (s *GetAffiliateInviteeListService) SetKeyword(keyword string) *GetAffiliateInviteeListService {
-	s.params["keyword"] = keyword
 	return s
 }
 
